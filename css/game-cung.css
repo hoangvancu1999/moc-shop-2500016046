@@ -38,6 +38,51 @@ body {
   margin: 0 auto;
 }
 
+/* Nút bật/tắt nhạc nền nổi góc dưới trái */
+.bgm-widget {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  z-index: 150;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(12, 17, 27, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px 6px 8px;
+}
+
+.bgm-widget.playing {
+  border-color: var(--tac-green);
+}
+
+.bgm-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bgm-volume-slider {
+  width: 64px;
+  accent-color: var(--tac-green);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .bgm-volume-slider {
+    width: 48px;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
