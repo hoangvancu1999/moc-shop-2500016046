@@ -97,6 +97,16 @@ body {
   letter-spacing: 0.5px;
 }
 
+.brand-logo-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(0, 229, 255, 0.5);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+  display: block;
+}
+
 .brand-name {
   font-size: 1.35rem;
   font-weight: 800;

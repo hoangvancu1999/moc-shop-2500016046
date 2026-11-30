@@ -190,6 +190,16 @@ body {
   font-size: 0.95rem;
 }
 
+.brand-logo-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+  display: block;
+}
+
 .tac-brand span.accent {
   color: var(--tac-green);
 }
