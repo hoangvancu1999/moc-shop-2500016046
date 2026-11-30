@@ -1,27 +1,33 @@
-// Bộ phát nhạc nền sảnh chờ Esports (Web Audio API) — cho phép khách tùy ý Bật / Tắt & chỉnh âm lượng
-// Nếu muốn dùng file MP3 riêng, đặt file tại /audio/bgm.mp3 và đổi CUSTOM_MP3_URL bên dưới.
+// Bộ phát nhạc nền YouTube IFrame API (kèm dự phòng Web Audio API nếu mạng chặn YouTube)
+// Video mặc định: TỔNG HỢP NHẠC DRILL (ID: ZtT2gpkqx0I)
 
 const BGM_STATE_KEY = "hcugaming_bgm_enabled";
 const BGM_VOL_KEY = "hcugaming_bgm_volume";
-const CUSTOM_MP3_URL = ""; // Ví dụ: "/audio/bgm.mp3"
+const YOUTUBE_VIDEO_ID = "ZtT2gpkqx0I";
+const YOUTUBE_TRACK_LABEL = "Nhạc Drill Mix";
 
-class EsportsLobbyBgm {
-  constructor() {
-    this.ctx = null;
-    this.masterGain = null;
-    this.timer = null;
-    this.step = 0;
+class YouTubeBgmPlayer {
+  constructor(onStateChange) {
+    this.onStateChange = onStateChange;
     this.isPlaying = false;
-    this.audioEl = null;
+    this.wantPlay = false;
+    this.ytPlayer = null;
+    this.ytReady = false;
+    this.ytApiLoading = false;
     this.volume = this.loadVolume();
+    this.fallbackCtx = null;
+    this.fallbackGain = null;
+    this.fallbackTimer = null;
+    this.fallbackStep = 0;
+    this.useFallback = false;
   }
 
   loadVolume() {
     try {
       const v = Number(localStorage.getItem(BGM_VOL_KEY));
-      return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 0.35;
+      return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 0.45;
     } catch (e) {
-      return 0.35;
+      return 0.45;
     }
   }
 
@@ -40,124 +46,167 @@ class EsportsLobbyBgm {
     } catch (e) {
       // Bỏ qua
     }
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(vol * 0.45, this.ctx.currentTime, 0.05);
+    if (this.ytPlayer && this.ytReady && typeof this.ytPlayer.setVolume === "function") {
+      this.ytPlayer.setVolume(Math.round(vol * 100));
     }
-    if (this.audioEl) {
-      this.audioEl.volume = vol;
+    if (this.fallbackGain && this.fallbackCtx) {
+      this.fallbackGain.gain.setTargetAtTime(vol * 0.45, this.fallbackCtx.currentTime, 0.05);
     }
+  }
+
+  ensureYtContainer() {
+    let host = document.getElementById("yt-bgm-host");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "yt-bgm-host";
+      host.style.cssText =
+        "position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;bottom:0;left:0;overflow:hidden;";
+      const inner = document.createElement("div");
+      inner.id = "yt-bgm-iframe";
+      host.appendChild(inner);
+      document.body.appendChild(host);
+    }
+  }
+
+  loadYouTubeApi() {
+    if (window.YT && window.YT.Player) {
+      this.initYtPlayer();
+      return;
+    }
+    if (this.ytApiLoading) return;
+    this.ytApiLoading = true;
+
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevReady === "function") prevReady();
+      this.initYtPlayer();
+    };
+
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    tag.onerror = () => {
+      this.useFallback = true;
+      if (this.wantPlay) this.startFallback();
+    };
+    document.head.appendChild(tag);
+  }
+
+  initYtPlayer() {
+    if (this.ytPlayer) return;
+    this.ensureYtContainer();
+
+    this.ytPlayer = new window.YT.Player("yt-bgm-iframe", {
+      height: "1",
+      width: "1",
+      videoId: YOUTUBE_VIDEO_ID,
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        loop: 1,
+        playlist: YOUTUBE_VIDEO_ID,
+        playsinline: 1,
+        rel: 0
+      },
+      events: {
+        onReady: (e) => {
+          this.ytReady = true;
+          e.target.setVolume(Math.round(this.volume * 100));
+          if (this.wantPlay) {
+            e.target.playVideo();
+          }
+        },
+        onStateChange: (e) => {
+          if (e.data === window.YT.PlayerState.PLAYING) {
+            this.isPlaying = true;
+            this.onStateChange();
+          } else if (e.data === window.YT.PlayerState.PAUSED) {
+            this.isPlaying = false;
+            this.onStateChange();
+          } else if (e.data === window.YT.PlayerState.ENDED) {
+            e.target.playVideo();
+          }
+        },
+        onError: () => {
+          this.useFallback = true;
+          if (this.wantPlay) this.startFallback();
+        }
+      }
+    });
   }
 
   start() {
-    if (this.isPlaying) return;
+    this.wantPlay = true;
+    this.saveState(true);
 
-    if (CUSTOM_MP3_URL) {
-      if (!this.audioEl) {
-        this.audioEl = new Audio(CUSTOM_MP3_URL);
-        this.audioEl.loop = true;
-      }
-      this.audioEl.volume = this.volume;
-      this.audioEl.play().catch(() => {});
-      this.isPlaying = true;
-      this.saveState(true);
+    if (this.useFallback) {
+      this.startFallback();
       return;
     }
 
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-
-    if (!this.ctx) {
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.volume * 0.45;
-      this.masterGain.connect(this.ctx.destination);
-    }
-
-    if (this.ctx.state === "suspended") {
-      this.ctx.resume();
+    if (this.ytPlayer && this.ytReady) {
+      this.ytPlayer.setVolume(Math.round(this.volume * 100));
+      this.ytPlayer.playVideo();
+      this.isPlaying = true;
+      this.onStateChange();
+      return;
     }
 
     this.isPlaying = true;
-    this.saveState(true);
-
-    // Vòng hòa âm sảnh chờ Esports êm dịu (Dm - Bb - C - Am)
-    const bassFreqs = [146.83, 146.83, 116.54, 116.54, 130.81, 130.81, 110.0, 110.0];
-    const arpNotes = [
-      293.66, 349.23, 440.0, 523.25,
-      233.08, 293.66, 349.23, 466.16,
-      261.63, 329.63, 392.0, 523.25,
-      220.0, 261.63, 329.63, 440.0
-    ];
-
-    const tick = () => {
-      if (!this.isPlaying || !this.ctx) return;
-      const now = this.ctx.currentTime;
-
-      // Bass ấm mỗi 2 nhịp
-      if (this.step % 2 === 0) {
-        const bassIdx = Math.floor(this.step / 2) % bassFreqs.length;
-        this.playTone(bassFreqs[bassIdx] / 2, now, 0.55, "triangle", 0.35);
-      }
-
-      // Giai điệu arpeggio nhẹ
-      const arpFreq = arpNotes[this.step % arpNotes.length];
-      this.playTone(arpFreq, now, 0.28, "sine", 0.16);
-
-      // Hi-hat nhịp điện tử nhẹ
-      if (this.step % 2 === 1) {
-        this.playSoftPulse(now);
-      }
-
-      this.step = (this.step + 1) % 32;
-    };
-
-    tick();
-    this.timer = setInterval(tick, 320);
-  }
-
-  playTone(freq, startTime, duration, type, level) {
-    if (!this.ctx || !this.masterGain) return;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, startTime);
-
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(level, startTime + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-
-    osc.start(startTime);
-    osc.stop(startTime + duration + 0.02);
-  }
-
-  playSoftPulse(startTime) {
-    if (!this.ctx || !this.masterGain) return;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(1100, startTime);
-    osc.frequency.exponentialRampToValueAtTime(320, startTime + 0.05);
-    gain.gain.setValueAtTime(0.04, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.06);
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(startTime);
-    osc.stop(startTime + 0.07);
+    this.onStateChange();
+    this.loadYouTubeApi();
   }
 
   stop() {
+    this.wantPlay = false;
     this.isPlaying = false;
     this.saveState(false);
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
+
+    if (this.ytPlayer && this.ytReady && typeof this.ytPlayer.pauseVideo === "function") {
+      this.ytPlayer.pauseVideo();
     }
-    if (this.audioEl) {
-      this.audioEl.pause();
+    this.stopFallback();
+    this.onStateChange();
+  }
+
+  // Nhạc dự phòng Web Audio nếu trình duyệt chặn YouTube
+  startFallback() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!this.fallbackCtx) {
+      this.fallbackCtx = new AudioCtx();
+      this.fallbackGain = this.fallbackCtx.createGain();
+      this.fallbackGain.gain.value = this.volume * 0.45;
+      this.fallbackGain.connect(this.fallbackCtx.destination);
+    }
+    if (this.fallbackCtx.state === "suspended") this.fallbackCtx.resume();
+    this.isPlaying = true;
+    this.onStateChange();
+
+    const bass = [146.83, 146.83, 116.54, 116.54, 130.81, 130.81, 110.0, 110.0];
+    if (this.fallbackTimer) clearInterval(this.fallbackTimer);
+    this.fallbackTimer = setInterval(() => {
+      if (!this.isPlaying || !this.fallbackCtx) return;
+      const now = this.fallbackCtx.currentTime;
+      const freq = bass[this.fallbackStep % bass.length] / 2;
+      const osc = this.fallbackCtx.createOscillator();
+      const gain = this.fallbackCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.35, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+      osc.connect(gain);
+      gain.connect(this.fallbackGain);
+      osc.start(now);
+      osc.stop(now + 0.48);
+      this.fallbackStep = (this.fallbackStep + 1) % bass.length;
+    }, 340);
+  }
+
+  stopFallback() {
+    if (this.fallbackTimer) {
+      clearInterval(this.fallbackTimer);
+      this.fallbackTimer = null;
     }
   }
 }
@@ -165,14 +214,13 @@ class EsportsLobbyBgm {
 function mountBgmWidget() {
   if (document.getElementById("bgm-widget")) return;
 
-  const player = new EsportsLobbyBgm();
   const widget = document.createElement("div");
   widget.id = "bgm-widget";
   widget.className = "bgm-widget";
   widget.innerHTML = `
     <button type="button" id="bgm-toggle-btn" class="bgm-toggle-btn" aria-label="Bật hoặc tắt nhạc nền">
       <span id="bgm-icon">🔇</span>
-      <span id="bgm-label">Nhạc nền: Tắt</span>
+      <span id="bgm-label">Bật nhạc nền</span>
     </button>
     <input
       type="range"
@@ -180,12 +228,11 @@ function mountBgmWidget() {
       class="bgm-volume-slider"
       min="0"
       max="100"
-      value="${Math.round(player.volume * 100)}"
+      value="45"
       title="Chỉnh âm lượng nhạc nền"
       aria-label="Âm lượng nhạc nền"
     />
   `;
-
   document.body.appendChild(widget);
 
   const toggleBtn = document.getElementById("bgm-toggle-btn");
@@ -197,13 +244,16 @@ function mountBgmWidget() {
     if (player.isPlaying) {
       widget.classList.add("playing");
       iconEl.textContent = "🔊";
-      labelEl.textContent = "Đang phát nhạc";
+      labelEl.textContent = `${YOUTUBE_TRACK_LABEL} (Đang phát)`;
     } else {
       widget.classList.remove("playing");
       iconEl.textContent = "🔇";
-      labelEl.textContent = "Bật nhạc nền";
+      labelEl.textContent = `Bật ${YOUTUBE_TRACK_LABEL}`;
     }
   };
+
+  const player = new YouTubeBgmPlayer(syncUI);
+  sliderEl.value = String(Math.round(player.volume * 100));
 
   toggleBtn.addEventListener("click", () => {
     if (player.isPlaying) {
@@ -211,7 +261,6 @@ function mountBgmWidget() {
     } else {
       player.start();
     }
-    syncUI();
   });
 
   sliderEl.addEventListener("input", (e) => {
@@ -219,11 +268,9 @@ function mountBgmWidget() {
     player.saveVolume(val);
     if (val > 0 && !player.isPlaying) {
       player.start();
-      syncUI();
     }
   });
 
-  // Nếu khách từng bật nhạc ở lần trước, tự phát lại nhẹ nhàng ngay khi chạm vào trang
   let wantAutoResume = false;
   try {
     wantAutoResume = localStorage.getItem(BGM_STATE_KEY) === "1";
@@ -235,9 +282,7 @@ function mountBgmWidget() {
     const resumeOnFirstClick = () => {
       if (!player.isPlaying) {
         player.start();
-        syncUI();
       }
-      document.removeEventListener("pointerdown", resumeOnFirstClick);
     };
     document.addEventListener("pointerdown", resumeOnFirstClick, { once: true });
   }
