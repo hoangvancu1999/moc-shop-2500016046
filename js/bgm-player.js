@@ -383,20 +383,35 @@ function mountBgmWidget() {
     }
   });
 
-  let wantAutoResume = false;
+  let explicitlyMuted = false;
   try {
-    wantAutoResume = localStorage.getItem(BGM_STATE_KEY) === "1";
+    explicitlyMuted = localStorage.getItem(BGM_STATE_KEY) === "0";
   } catch (e) {
-    wantAutoResume = false;
+    explicitlyMuted = false;
   }
 
-  if (wantAutoResume) {
-    const resumeOnFirstClick = () => {
-      if (!player.isPlaying) {
-        player.start();
+  // Mặc định tự động bật nhạc ngay khi mở web (trừ khi khách đã chủ động bấm tắt)
+  if (!explicitlyMuted) {
+    player.wantPlay = true;
+    player.loadYouTubeApi();
+
+    // Nếu trình duyệt chặn autoplay trước khi có tương tác đầu tiên, tự phát ngay ở cú chạm/click/phím đầu tiên bất kỳ đâu
+    const unlockOnFirstInteraction = () => {
+      if (player.wantPlay) {
+        if (player.ytPlayer && player.ytReady && !player.isPlaying) {
+          player.ytPlayer.setVolume(Math.round(player.volume * 100));
+          player.ytPlayer.playVideo();
+        } else if (!player.isPlaying) {
+          player.start();
+        }
       }
+      ["pointerdown", "keydown", "touchstart"].forEach((evt) =>
+        document.removeEventListener(evt, unlockOnFirstInteraction)
+      );
     };
-    document.addEventListener("pointerdown", resumeOnFirstClick, { once: true });
+    ["pointerdown", "keydown", "touchstart"].forEach((evt) =>
+      document.addEventListener(evt, unlockOnFirstInteraction, { once: true, passive: true })
+    );
   }
 
   syncUI();
