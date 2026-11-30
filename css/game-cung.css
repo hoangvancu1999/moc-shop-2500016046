@@ -41,21 +41,72 @@ body {
 /* Nút bật/tắt nhạc nền nổi góc dưới trái */
 .bgm-widget {
   position: fixed;
-  bottom: 18px;
-  left: 18px;
+  bottom: 16px;
+  left: 16px;
   z-index: 150;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background-color: rgba(12, 17, 27, 0.92);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: rgba(12, 17, 27, 0.94);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 6px 12px 6px 8px;
+  border-radius: 14px;
+  padding: 8px 12px;
+  max-width: calc(100vw - 32px);
 }
 
 .bgm-widget.playing {
   border-color: var(--tac-green);
+}
+
+.bgm-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bgm-quick-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bgm-step-btn {
+  background-color: var(--surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bgm-step-btn:hover {
+  border-color: var(--tac-green);
+  color: var(--tac-green);
+}
+
+.bgm-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.bgm-time {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  min-width: 34px;
+}
+
+.bgm-seek-slider {
+  flex: 1;
+  min-width: 110px;
+  accent-color: var(--tac-green);
+  cursor: pointer;
+  height: 4px;
 }
 
 .bgm-toggle-btn {

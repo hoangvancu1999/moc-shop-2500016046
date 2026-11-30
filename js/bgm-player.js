@@ -1,4 +1,4 @@
-// Bộ phát nhạc nền YouTube IFrame API (kèm dự phòng Web Audio API nếu mạng chặn YouTube)
+// Bộ phát nhạc nền YouTube IFrame API (hỗ trợ Bật/Tắt, Chỉnh âm lượng và Tua nhạc)
 // Video mặc định: TỔNG HỢP NHẠC DRILL (ID: ZtT2gpkqx0I)
 
 const BGM_STATE_KEY = "hcugaming_bgm_enabled";
@@ -6,15 +6,28 @@ const BGM_VOL_KEY = "hcugaming_bgm_volume";
 const YOUTUBE_VIDEO_ID = "ZtT2gpkqx0I";
 const YOUTUBE_TRACK_LABEL = "Nhạc Drill Mix";
 
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(Number(sec || 0)));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  }
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
 class YouTubeBgmPlayer {
-  constructor(onStateChange) {
+  constructor(onStateChange, onProgress) {
     this.onStateChange = onStateChange;
+    this.onProgress = onProgress;
     this.isPlaying = false;
     this.wantPlay = false;
     this.ytPlayer = null;
     this.ytReady = false;
     this.ytApiLoading = false;
     this.volume = this.loadVolume();
+    this.progressTimer = null;
     this.fallbackCtx = null;
     this.fallbackGain = null;
     this.fallbackTimer = null;
@@ -51,6 +64,43 @@ class YouTubeBgmPlayer {
     }
     if (this.fallbackGain && this.fallbackCtx) {
       this.fallbackGain.gain.setTargetAtTime(vol * 0.45, this.fallbackCtx.currentTime, 0.05);
+    }
+  }
+
+  seekTo(seconds) {
+    if (!this.ytPlayer || !this.ytReady || typeof this.ytPlayer.seekTo !== "function") {
+      if (!this.isPlaying) this.start();
+      return;
+    }
+    const dur = Number(this.ytPlayer.getDuration?.() || 0);
+    const target = Math.max(0, dur > 0 ? Math.min(seconds, dur - 1) : seconds);
+    this.ytPlayer.seekTo(target, true);
+    if (this.onProgress) this.onProgress(target, dur);
+  }
+
+  seekBy(deltaSeconds) {
+    if (!this.ytPlayer || !this.ytReady || typeof this.ytPlayer.getCurrentTime !== "function") {
+      if (!this.isPlaying) this.start();
+      return;
+    }
+    const cur = Number(this.ytPlayer.getCurrentTime() || 0);
+    this.seekTo(cur + deltaSeconds);
+  }
+
+  startProgressLoop() {
+    if (this.progressTimer) clearInterval(this.progressTimer);
+    this.progressTimer = setInterval(() => {
+      if (!this.ytPlayer || !this.ytReady || typeof this.ytPlayer.getCurrentTime !== "function") return;
+      const cur = Number(this.ytPlayer.getCurrentTime() || 0);
+      const dur = Number(this.ytPlayer.getDuration() || 0);
+      if (this.onProgress) this.onProgress(cur, dur);
+    }, 800);
+  }
+
+  stopProgressLoop() {
+    if (this.progressTimer) {
+      clearInterval(this.progressTimer);
+      this.progressTimer = null;
     }
   }
 
@@ -111,16 +161,21 @@ class YouTubeBgmPlayer {
         onReady: (e) => {
           this.ytReady = true;
           e.target.setVolume(Math.round(this.volume * 100));
+          const dur = Number(e.target.getDuration?.() || 0);
+          if (this.onProgress && dur > 0) this.onProgress(0, dur);
           if (this.wantPlay) {
             e.target.playVideo();
+            this.startProgressLoop();
           }
         },
         onStateChange: (e) => {
           if (e.data === window.YT.PlayerState.PLAYING) {
             this.isPlaying = true;
+            this.startProgressLoop();
             this.onStateChange();
           } else if (e.data === window.YT.PlayerState.PAUSED) {
             this.isPlaying = false;
+            this.stopProgressLoop();
             this.onStateChange();
           } else if (e.data === window.YT.PlayerState.ENDED) {
             e.target.playVideo();
@@ -147,6 +202,7 @@ class YouTubeBgmPlayer {
       this.ytPlayer.setVolume(Math.round(this.volume * 100));
       this.ytPlayer.playVideo();
       this.isPlaying = true;
+      this.startProgressLoop();
       this.onStateChange();
       return;
     }
@@ -160,6 +216,7 @@ class YouTubeBgmPlayer {
     this.wantPlay = false;
     this.isPlaying = false;
     this.saveState(false);
+    this.stopProgressLoop();
 
     if (this.ytPlayer && this.ytReady && typeof this.ytPlayer.pauseVideo === "function") {
       this.ytPlayer.pauseVideo();
@@ -168,7 +225,6 @@ class YouTubeBgmPlayer {
     this.onStateChange();
   }
 
-  // Nhạc dự phòng Web Audio nếu trình duyệt chặn YouTube
   startFallback() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -218,20 +274,40 @@ function mountBgmWidget() {
   widget.id = "bgm-widget";
   widget.className = "bgm-widget";
   widget.innerHTML = `
-    <button type="button" id="bgm-toggle-btn" class="bgm-toggle-btn" aria-label="Bật hoặc tắt nhạc nền">
-      <span id="bgm-icon">🔇</span>
-      <span id="bgm-label">Bật nhạc nền</span>
-    </button>
-    <input
-      type="range"
-      id="bgm-volume-slider"
-      class="bgm-volume-slider"
-      min="0"
-      max="100"
-      value="45"
-      title="Chỉnh âm lượng nhạc nền"
-      aria-label="Âm lượng nhạc nền"
-    />
+    <div class="bgm-top-row">
+      <button type="button" id="bgm-toggle-btn" class="bgm-toggle-btn" aria-label="Bật hoặc tắt nhạc nền">
+        <span id="bgm-icon">🔇</span>
+        <span id="bgm-label">Bật ${YOUTUBE_TRACK_LABEL}</span>
+      </button>
+      <div class="bgm-quick-controls">
+        <button type="button" id="bgm-rew-btn" class="bgm-step-btn" title="Tua lùi 15 giây">-15s</button>
+        <button type="button" id="bgm-fwd-btn" class="bgm-step-btn" title="Tua tới 15 giây">+15s</button>
+        <input
+          type="range"
+          id="bgm-volume-slider"
+          class="bgm-volume-slider"
+          min="0"
+          max="100"
+          value="45"
+          title="Chỉnh âm lượng nhạc nền"
+          aria-label="Âm lượng nhạc nền"
+        />
+      </div>
+    </div>
+    <div id="bgm-seek-row" class="bgm-seek-row" hidden>
+      <span id="bgm-cur-time" class="bgm-time">00:00</span>
+      <input
+        type="range"
+        id="bgm-seek-slider"
+        class="bgm-seek-slider"
+        min="0"
+        max="100"
+        value="0"
+        title="Kéo để tua nhạc"
+        aria-label="Thanh tua nhạc"
+      />
+      <span id="bgm-dur-time" class="bgm-time">00:00</span>
+    </div>
   `;
   document.body.appendChild(widget);
 
@@ -239,12 +315,21 @@ function mountBgmWidget() {
   const iconEl = document.getElementById("bgm-icon");
   const labelEl = document.getElementById("bgm-label");
   const sliderEl = document.getElementById("bgm-volume-slider");
+  const seekRow = document.getElementById("bgm-seek-row");
+  const seekSlider = document.getElementById("bgm-seek-slider");
+  const curTimeEl = document.getElementById("bgm-cur-time");
+  const durTimeEl = document.getElementById("bgm-dur-time");
+  const rewBtn = document.getElementById("bgm-rew-btn");
+  const fwdBtn = document.getElementById("bgm-fwd-btn");
+
+  let isDraggingSeek = false;
 
   const syncUI = () => {
     if (player.isPlaying) {
       widget.classList.add("playing");
       iconEl.textContent = "🔊";
-      labelEl.textContent = `${YOUTUBE_TRACK_LABEL} (Đang phát)`;
+      labelEl.textContent = YOUTUBE_TRACK_LABEL;
+      seekRow.hidden = false;
     } else {
       widget.classList.remove("playing");
       iconEl.textContent = "🔇";
@@ -252,7 +337,19 @@ function mountBgmWidget() {
     }
   };
 
-  const player = new YouTubeBgmPlayer(syncUI);
+  const syncProgress = (cur, dur) => {
+    if (dur > 0) {
+      seekRow.hidden = false;
+      seekSlider.max = String(Math.floor(dur));
+      durTimeEl.textContent = formatTime(dur);
+      if (!isDraggingSeek) {
+        seekSlider.value = String(Math.floor(cur));
+        curTimeEl.textContent = formatTime(cur);
+      }
+    }
+  };
+
+  const player = new YouTubeBgmPlayer(syncUI, syncProgress);
   sliderEl.value = String(Math.round(player.volume * 100));
 
   toggleBtn.addEventListener("click", () => {
@@ -261,6 +358,21 @@ function mountBgmWidget() {
     } else {
       player.start();
     }
+  });
+
+  rewBtn.addEventListener("click", () => player.seekBy(-15));
+  fwdBtn.addEventListener("click", () => player.seekBy(15));
+
+  seekSlider.addEventListener("pointerdown", () => {
+    isDraggingSeek = true;
+  });
+  seekSlider.addEventListener("input", (e) => {
+    isDraggingSeek = true;
+    curTimeEl.textContent = formatTime(e.target.value);
+  });
+  seekSlider.addEventListener("change", (e) => {
+    isDraggingSeek = false;
+    player.seekTo(Number(e.target.value));
   });
 
   sliderEl.addEventListener("input", (e) => {
