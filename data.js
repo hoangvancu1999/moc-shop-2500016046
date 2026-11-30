@@ -29,3 +29,46 @@ const ACCOUNTS = [
 ];
 
 const SERVICES = [];
+
+// Dữ liệu khởi tạo Phụ kiện Gaming Shopee Affiliate (Quản lý thêm/sửa link hoa hồng trong /admin)
+const GEAR_ITEMS = [
+  {
+    id: "GEAR-01",
+    category: "tai-nghe",
+    categoryLabel: "Tai nghe Gaming",
+    name: "Tai Nghe Gaming Chụp Tai 7.1 Có Mic Lọc Ồn (Chuyên Nghe Tiếng Chân Delta Force)",
+    description: "Âm thanh vòm 7.1 định hướng bước chân rõ nét, micro đàm thoại Discord trong trẻo, đệm tai êm không đau khi chơi lâu.",
+    priceText: "299.000đ – 590.000đ",
+    badge: "Shopee Mall",
+    icon: "🎧",
+    imageUrl: "",
+    affiliateUrl: "https://shopee.vn/search?keyword=tai%20nghe%20gaming%207.1",
+    visible: true
+  },
+  {
+    id: "GEAR-02",
+    category: "chuot",
+    categoryLabel: "Chuột Gaming",
+    name: "Chuột Gaming Không Dây Siêu Nhẹ 3 Mode (Cảm Biến PAW3395)",
+    description: "Trọng lượng siêu nhẹ ~55g, mắt đọc chính xác không delay, pin trâu, chuyên trị FPS bắn Delta Force.",
+    priceText: "450.000đ – 850.000đ",
+    badge: "Bán chạy",
+    icon: "🖱️",
+    imageUrl: "",
+    affiliateUrl: "https://shopee.vn/search?keyword=chuot%20gaming%20paw3395",
+    visible: true
+  },
+  {
+    id: "GEAR-03",
+    category: "ban-phim",
+    categoryLabel: "Bàn phím cơ",
+    name: "Bàn Phím Cơ Gaming 75% / TKL Switch Mượt (Hotswap + LED RGB)",
+    description: "Phản hồi phím cực nhạy, nhỏ gọn chừa nhiều không gian di chuột, hỗ trợ thay switch dễ dàng.",
+    priceText: "520.000đ – 990.000đ",
+    badge: "Đề xuất",
+    icon: "⌨️",
+    imageUrl: "",
+    affiliateUrl: "https://shopee.vn/search?keyword=ban%20phim%20co%20gaming%2075",
+    visible: true
+  }
+];

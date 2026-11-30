@@ -74,6 +74,7 @@
         <div class="admin-tabs" role="tablist">
           <button type="button" class="admin-tab active" data-tab="tab-topups">💰 Duyệt Nạp Tiền &amp; Thành Viên</button>
           <button type="button" class="admin-tab" data-tab="tab-stock">🔐 Kho Account &amp; Gắn Mật Khẩu</button>
+          <button type="button" class="admin-tab" data-tab="tab-gear">🎧 Phụ Kiện Shopee</button>
           <button type="button" class="admin-tab" data-tab="tab-shop-orders">💳 Đơn Lẻ VietQR</button>
           <button type="button" class="admin-tab" data-tab="tab-orders">🎮 Lịch Game Cùng</button>
           <button type="button" class="admin-tab" data-tab="tab-packages">📦 Gói Game Cùng &amp; Giá</button>
@@ -237,6 +238,93 @@
                 </tr>
               </thead>
               <tbody id="stock-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB PHỤ KIỆN SHOPEE AFFILIATE -->
+        <div id="tab-gear" class="admin-pane panel-card" hidden>
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px;">
+            <div>
+              <h3>Quản Lý Phụ Kiện Gaming (Link Hoa Hồng Shopee Affiliate)</h3>
+              <p style="font-size: 0.85rem; color: var(--text-muted);">
+                Dán link Shopee Affiliate (<code>https://s.shopee.vn/...</code>) và link ảnh sản phẩm vào đây để nhận hoa hồng khi khách bấm mua.
+              </p>
+            </div>
+            <button type="button" id="new-gear-btn" class="btn btn-primary btn-sm">+ Thêm Phụ Kiện Shopee</button>
+          </div>
+
+          <form id="gear-form" class="channel-box form-stack" style="margin-bottom: 20px;" hidden>
+            <h4 id="gear-form-title">Thêm / Sửa Sản Phẩm Shopee</h4>
+            <input type="hidden" id="g-id" />
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="g-category">Loại phụ kiện</label>
+                <select id="g-category">
+                  <option value="tai-nghe">Tai nghe Gaming</option>
+                  <option value="chuot">Chuột Gaming</option>
+                  <option value="ban-phim">Bàn phím cơ</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="g-badge">Nhãn nổi bật</label>
+                <input type="text" id="g-badge" placeholder="Ví dụ: Shopee Mall, Bán chạy, Giảm 30%" value="Shopee Mall" />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="g-name">Tên sản phẩm <span class="req">*</span></label>
+                <input type="text" id="g-name" placeholder="Ví dụ: Chuột Logitech G Pro X Superlight" required />
+              </div>
+              <div class="field">
+                <label for="g-price">Giá hiển thị (VNĐ) <span class="req">*</span></label>
+                <input type="text" id="g-price" placeholder="Ví dụ: 499.000đ" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="g-aff-url">Link Shopee Affiliate của bạn <span class="req">*</span></label>
+              <input type="url" id="g-aff-url" placeholder="https://s.shopee.vn/..." required />
+            </div>
+
+            <div class="field">
+              <label for="g-img-url">Link ảnh sản phẩm (tùy chọn)</label>
+              <input type="url" id="g-img-url" placeholder="Dán link ảnh sản phẩm từ Shopee..." />
+            </div>
+
+            <div class="field">
+              <label for="g-desc">Mô tả ngắn ưu điểm sản phẩm</label>
+              <textarea id="g-desc" rows="2" placeholder="Ví dụ: Nghe rõ tiếng bước chân Delta Force, bảo hành chính hãng 12 tháng."></textarea>
+            </div>
+
+            <div class="field">
+              <label for="g-visible">Hiển thị</label>
+              <select id="g-visible">
+                <option value="true">Hiển thị trên web</option>
+                <option value="false">Tạm ẩn</option>
+              </select>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+              <button type="submit" class="btn btn-primary btn-sm">Lưu Sản Phẩm Shopee</button>
+              <button type="button" id="cancel-gear-btn" class="btn btn-outline btn-sm">Hủy</button>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table class="tac-table">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th>Loại</th>
+                  <th>Giá hiển thị</th>
+                  <th>Link Affiliate</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="gear-tbody"></tbody>
             </table>
           </div>
         </div>

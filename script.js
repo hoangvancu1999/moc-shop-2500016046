@@ -47,7 +47,9 @@ let activeGame = "all";
 let activePriceRange = "all";
 let searchQuery = "";
 let activeServiceGroup = "all";
+let activeGearCategory = "all";
 let catalogAccounts = [...ACCOUNTS];
+let catalogGear = typeof GEAR_ITEMS !== "undefined" ? [...GEAR_ITEMS] : [];
 let publicKeyJwk = null;
 let cart = loadCart();
 let toastTimer = null;
@@ -125,8 +127,9 @@ function showToast(msg) {
 
 async function syncRemoteAccountsAndVault() {
   try {
-    const [accSnap, vaultSnap] = await Promise.all([
+    const [accSnap, gearSnap, vaultSnap] = await Promise.all([
       getDocs(collection(db, "shop_accounts")),
+      getDocs(collection(db, "shop_gear")),
       getDoc(doc(db, "gc_secrets", "vault"))
     ]);
 
@@ -146,6 +149,15 @@ async function syncRemoteAccountsAndVault() {
         }
       });
       catalogAccounts = Array.from(byId.values());
+    }
+
+    if (!gearSnap.empty) {
+      const gearList = [];
+      gearSnap.forEach((d) => {
+        const data = d.data();
+        if (!data.deleted) gearList.push({ id: d.id, ...data });
+      });
+      if (gearList.length > 0) catalogGear = gearList;
     }
   } catch (err) {
     console.warn("Sử dụng danh mục cục bộ:", err);
@@ -188,6 +200,75 @@ function updateTabCounts() {
       btn.textContent = serviceLabels[btn.dataset.group];
     }
   });
+
+  const visibleGear = catalogGear.filter((g) => g.visible !== false);
+  const gearAllBtn = document.querySelector('.gear-tab-btn[data-gear-cat="all"]');
+  if (gearAllBtn) gearAllBtn.textContent = `Tất cả (${visibleGear.length})`;
+}
+
+function renderGear() {
+  const gridEl = document.getElementById("gear-grid");
+  const emptyEl = document.getElementById("gear-empty");
+  if (!gridEl) return;
+
+  const filtered = catalogGear.filter((g) => {
+    if (g.visible === false) return false;
+    if (activeGearCategory !== "all" && g.category !== activeGearCategory) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    gridEl.innerHTML = "";
+    if (emptyEl) emptyEl.hidden = false;
+    return;
+  }
+
+  if (emptyEl) emptyEl.hidden = true;
+  gridEl.innerHTML = filtered
+    .map(
+      (g) => `
+      <article class="acc-card">
+        ${
+          g.imageUrl
+            ? `<div class="acc-cover-wrap">
+                 <img src="${g.imageUrl}" alt="${g.name}" class="acc-cover-img" loading="lazy" />
+                 <div class="acc-cover-overlay">
+                   <div class="acc-cover-top">
+                     <span class="acc-code">${g.categoryLabel}</span>
+                     <span class="acc-status">${g.badge || "Shopee"}</span>
+                   </div>
+                 </div>
+               </div>`
+            : `<div class="acc-banner" style="background: linear-gradient(135deg, #2b1815, #141c2e);">
+                 <div class="acc-banner-left">
+                   <span class="acc-icon" aria-hidden="true">${g.icon || "🎧"}</span>
+                   <div>
+                     <div class="acc-game-name" style="color: #ff7337;">${g.categoryLabel}</div>
+                     <span class="acc-code">SHOPEE AFFILIATE</span>
+                   </div>
+                 </div>
+                 <span class="acc-status">${g.badge || "Đề xuất"}</span>
+               </div>`
+        }
+        <div class="acc-body">
+          <h3 class="acc-title">${g.name}</h3>
+          <p class="service-desc">${g.description || ""}</p>
+          <div class="acc-footer">
+            <span class="acc-price" style="color: #ff7337;">${g.priceText || "Xem trên Shopee"}</span>
+            <a
+              href="${g.affiliateUrl}"
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              class="btn btn-shopee btn-sm"
+            >
+              🛒 Mua tại Shopee →
+            </a>
+          </div>
+        </div>
+      </article>
+    `
+    )
+    .join("");
 }
 
 function renderAccounts() {
@@ -1330,6 +1411,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   updateTabCounts();
   renderAccounts();
+  renderGear();
   renderServices();
   renderCart();
 
@@ -1419,6 +1501,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       btn.classList.add("active");
       activeServiceGroup = btn.dataset.group;
       renderServices();
+    });
+  });
+
+  document.querySelectorAll(".gear-tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".gear-tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeGearCategory = btn.dataset.gearCat;
+      renderGear();
     });
   });
 

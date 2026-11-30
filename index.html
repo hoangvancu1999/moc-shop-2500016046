@@ -24,6 +24,7 @@
 
       <nav class="main-nav" aria-label="Điều hướng chính">
         <a href="#tai-khoan">Kho Account</a>
+        <a href="#phu-kien">Phụ kiện Gaming</a>
         <a href="#dich-vu">Dịch vụ Game</a>
         <a href="/game-cung" style="color: var(--cyan);">Game Cùng DF</a>
         <a href="#bao-hanh">Bảo hành</a>
@@ -168,6 +169,39 @@
 
         <p id="account-empty" class="empty-state" hidden>
           Kho Account chính thức đang được cập nhật. Bạn có thể nhắn trực tiếp Zalo <strong>0911507170</strong> để xem acc sẵn có nhé!
+        </p>
+      </div>
+    </section>
+
+    <!-- Khu vực Phụ kiện Gaming (Shopee Affiliate) -->
+    <section id="phu-kien" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-tag tag-shopee">SHOPEE GAMING GEAR</span>
+            <h2>Phụ Kiện Gaming Đề Xuất (Tai Nghe • Chuột • Bàn Phím)</h2>
+            <p class="section-desc">
+              Đồ chơi chuẩn game thủ được HcuGaming chọn lọc trên Shopee — bấm vào để xem giá ưu đãi &amp; đặt hàng chính hãng tại Shopee.
+            </p>
+          </div>
+
+          <div class="filter-tabs" role="group" aria-label="Lọc phụ kiện gaming">
+            <button type="button" class="gear-tab-btn active" data-gear-cat="all">Tất cả (3)</button>
+            <button type="button" class="gear-tab-btn" data-gear-cat="tai-nghe">🎧 Tai nghe</button>
+            <button type="button" class="gear-tab-btn" data-gear-cat="chuot">🖱️ Chuột</button>
+            <button type="button" class="gear-tab-btn" data-gear-cat="ban-phim">⌨️ Bàn phím</button>
+          </div>
+        </div>
+
+        <div id="gear-grid" class="card-grid" aria-live="polite">
+          <!-- Render bằng script.js -->
+        </div>
+
+        <p id="gear-empty" class="empty-state" hidden>
+          Chưa có sản phẩm nào trong nhóm phụ kiện này.
+        </p>
+        <p style="margin-top: 14px; font-size: 0.8rem; color: var(--text-muted); text-align: right;">
+          * Liên kết tiếp thị liên kết Shopee Affiliate: giá sản phẩm không đổi với khách hàng và giúp ủng hộ HcuGaming duy trì website.
         </p>
       </div>
     </section>

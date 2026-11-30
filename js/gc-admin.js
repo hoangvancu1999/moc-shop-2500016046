@@ -37,6 +37,7 @@ let members = [];
 let topups = [];
 let shopAccounts = [];
 let stockVaultMap = new Map();
+let shopGear = [];
 let shopOrders = [];
 let packages = [];
 let maps = [];
@@ -141,8 +142,9 @@ async function handlePassphraseSubmit(e) {
 }
 
 async function ensureSeedDataIfEmpty() {
-  const [accSnap, pkgSnap, mapSnap, cfgSnap] = await Promise.all([
+  const [accSnap, gearSnap, pkgSnap, mapSnap, cfgSnap] = await Promise.all([
     getDocs(collection(db, "shop_accounts")),
+    getDocs(collection(db, "shop_gear")),
     getDocs(collection(db, "gc_packages")),
     getDocs(collection(db, "gc_maps")),
     getDoc(doc(db, "gc_config", "schedule"))
@@ -152,6 +154,12 @@ async function ensureSeedDataIfEmpty() {
   if (accSnap.empty && initialAccs.length > 0) {
     for (const a of initialAccs) {
       await setDoc(doc(db, "shop_accounts", a.id), adminPayload({ ...a, sold: false, visible: true, deleted: false }));
+    }
+  }
+  const initialGear = typeof window.GEAR_ITEMS !== "undefined" ? window.GEAR_ITEMS : typeof GEAR_ITEMS !== "undefined" ? GEAR_ITEMS : [];
+  if (gearSnap.empty && initialGear.length > 0) {
+    for (const g of initialGear) {
+      await setDoc(doc(db, "shop_gear", g.id), adminPayload({ ...g, deleted: false }));
     }
   }
   if (pkgSnap.empty) {
@@ -176,6 +184,7 @@ async function loadAllDashboardData() {
     usersSnap,
     topupsSnap,
     accSnap,
+    gearSnap,
     vaultStockSnap,
     shopOrdSnap,
     pkgSnap,
@@ -187,6 +196,7 @@ async function loadAllDashboardData() {
     getDocs(collection(db, "users")),
     getDocs(collection(db, "wallet_topups")),
     getDocs(collection(db, "shop_accounts")),
+    getDocs(collection(db, "shop_gear")),
     getDocs(collection(db, "shop_vault_stock")),
     getDocs(collection(db, "shop_orders")),
     getDocs(collection(db, "gc_packages")),
@@ -208,6 +218,12 @@ async function loadAllDashboardData() {
   accSnap.forEach((d) => {
     const data = d.data();
     if (!data.deleted) shopAccounts.push({ id: d.id, ...data });
+  });
+
+  shopGear = [];
+  gearSnap.forEach((d) => {
+    const data = d.data();
+    if (!data.deleted) shopGear.push({ id: d.id, ...data });
   });
 
   stockVaultMap = new Map();
@@ -281,6 +297,7 @@ async function loadAllDashboardData() {
   renderKpis();
   renderTopupsAndMembers();
   renderStockTable();
+  renderGearTable();
   renderShopOrdersTable();
   renderOrdersTable();
   renderPackagesTable();
@@ -465,6 +482,35 @@ function renderStockTable() {
         </tr>
       `;
     })
+    .join("");
+}
+
+function renderGearTable() {
+  const tbody = document.getElementById("gear-tbody");
+  if (!tbody) return;
+  if (shopGear.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">Chưa có phụ kiện Shopee nào.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = shopGear
+    .map(
+      (g) => `
+      <tr>
+        <td><strong>${g.name}</strong></td>
+        <td>${g.categoryLabel || g.category}</td>
+        <td><strong style="color: #ff7337;">${g.priceText || ""}</strong></td>
+        <td><a href="${g.affiliateUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--tac-cyan); font-size:0.8rem;">Mở link Shopee ↗</a></td>
+        <td>${g.visible !== false ? `<span class="status-pill status-completed">Đang hiện</span>` : `<span class="status-pill status-cancelled">Đang ẩn</span>`}</td>
+        <td>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm edit-gear-btn" data-id="${g.id}">Sửa / Gắn link</button>
+            <button type="button" class="btn btn-danger btn-sm del-gear-btn" data-id="${g.id}">Xóa</button>
+          </div>
+        </td>
+      </tr>
+    `
+    )
     .join("");
 }
 
@@ -798,6 +844,76 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("acc-stock-form").hidden = true;
     showToast(`Đã lưu Account #${id} & sẵn sàng nhả Acc tự động 24/7!`);
+    await loadAllDashboardData();
+  });
+
+  // Quản lý Phụ kiện Shopee Affiliate
+  document.getElementById("new-gear-btn").addEventListener("click", () => {
+    document.getElementById("gear-form").reset();
+    document.getElementById("g-id").value = "";
+    document.getElementById("gear-form-title").textContent = "Thêm Sản Phẩm Shopee Mới";
+    document.getElementById("gear-form").hidden = false;
+  });
+
+  document.getElementById("cancel-gear-btn").addEventListener("click", () => {
+    document.getElementById("gear-form").hidden = true;
+  });
+
+  document.getElementById("gear-tbody").addEventListener("click", async (e) => {
+    const editBtn = e.target.closest(".edit-gear-btn");
+    if (editBtn) {
+      const g = shopGear.find((x) => x.id === editBtn.dataset.id);
+      if (!g) return;
+      document.getElementById("g-id").value = g.id;
+      document.getElementById("g-category").value = g.category || "tai-nghe";
+      document.getElementById("g-badge").value = g.badge || "Shopee Mall";
+      document.getElementById("g-name").value = g.name || "";
+      document.getElementById("g-price").value = g.priceText || "";
+      document.getElementById("g-aff-url").value = g.affiliateUrl || "";
+      document.getElementById("g-img-url").value = g.imageUrl || "";
+      document.getElementById("g-desc").value = g.description || "";
+      document.getElementById("g-visible").value = String(g.visible !== false);
+      document.getElementById("gear-form-title").textContent = `Cập nhật: ${g.name}`;
+      document.getElementById("gear-form").hidden = false;
+      return;
+    }
+
+    const delBtn = e.target.closest(".del-gear-btn");
+    if (delBtn) {
+      await updateDoc(doc(db, "shop_gear", delBtn.dataset.id), adminPayload({ deleted: true, visible: false }));
+      showToast("Đã xóa sản phẩm Shopee.");
+      await loadAllDashboardData();
+    }
+  });
+
+  document.getElementById("gear-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("g-id").value || `GEAR-${Date.now()}`;
+    const cat = document.getElementById("g-category").value;
+    const catLabelMap = { "tai-nghe": "Tai nghe Gaming", chuot: "Chuột Gaming", "ban-phim": "Bàn phím cơ" };
+    const iconMap = { "tai-nghe": "🎧", chuot: "🖱️", "ban-phim": "⌨️" };
+
+    await setDoc(
+      doc(db, "shop_gear", id),
+      adminPayload({
+        id,
+        category: cat,
+        categoryLabel: catLabelMap[cat] || "Phụ kiện Gaming",
+        icon: iconMap[cat] || "🎮",
+        badge: document.getElementById("g-badge").value.trim() || "Shopee",
+        name: document.getElementById("g-name").value.trim(),
+        priceText: document.getElementById("g-price").value.trim(),
+        affiliateUrl: document.getElementById("g-aff-url").value.trim(),
+        imageUrl: document.getElementById("g-img-url").value.trim(),
+        description: document.getElementById("g-desc").value.trim(),
+        visible: document.getElementById("g-visible").value === "true",
+        deleted: false
+      }),
+      { merge: true }
+    );
+
+    document.getElementById("gear-form").hidden = true;
+    showToast("Đã lưu sản phẩm Shopee Affiliate!");
     await loadAllDashboardData();
   });
 

@@ -138,6 +138,13 @@ service cloud.firestore {
       allow delete: if isAdminAuth();
     }
 
+    // Kệ Phụ kiện Gaming (Shopee Affiliate)
+    match /shop_gear/{gearId} {
+      allow read: if true;
+      allow create, update: if isAdminWrite();
+      allow delete: if isAdminAuth();
+    }
+
     // Két mật khẩu phục vụ mở khóa TỨC THÌ 24/7 cho đúng người mua (CẤM list tuyệt đối!)
     match /shop_account_secrets/{accId} {
       allow get: if isAdminAuth() || (
